@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ElektroStat — Energiya Tahlil Tizimi</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #080c14;
+    --surface: #0d1420;
+    --surface2: #111827;
+    --border: rgba(0,210,255,0.12);
+    --accent: #00d2ff;
+    --accent2: #ff6b35;
+    --accent3: #7c3aed;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --aholi: #00d2ff;
+    --korxona: #ff6b35;
+    --danger: #ef4444;
+    --success: #10b981;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid BG */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,210,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,210,255,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(8,12,20,0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 64px;
+  }
+  .logo {
+    display: flex; align-items: center; gap: 12px;
+  }
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent), var(--accent3));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  .logo-text { font-size: 1.2rem; font-weight: 800; letter-spacing: -0.5px; }
+  .logo-text span { color: var(--accent); }
+  .header-sub { font-size: 0.7rem; color: var(--muted); font-family: 'Space Mono', monospace; margin-top: 2px; }
+  .live-badge {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(16,185,129,0.1);
+    border: 1px solid rgba(16,185,129,0.3);
+    padding: 4px 12px; border-radius: 999px;
+    font-size: 0.7rem; font-family: 'Space Mono', monospace;
+    color: var(--success);
+  }
+  .pulse { width: 6px; height: 6px; background: var(--success); border-radius: 50%; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
+
+  /* ── MAIN ── */
+  main {
+    position: relative; z-index: 1;
+    max-width: 1400px; margin: 0 auto;
+    padding: 2rem;
+  }
+
+  /* ── STATS ROW ── */
+  .stats-row {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem;
+    margin-bottom: 2rem;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem;
+    position: relative; overflow: hidden;
+    animation: fadeUp 0.6s ease both;
+  }
+  .stat-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0.6;
+  }
+  .stat-card:nth-child(2)::before { background: linear-gradient(90deg, transparent, var(--korxona), transparent); }
+  .stat-card:nth-child(3)::before { background: linear-gradient(90deg, transparent, var(--accent3), transparent); }
+  .stat-card:nth-child(4)::before { background: linear-gradient(90deg, transparent, var(--danger), transparent); }
+  .stat-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.5rem; font-family: 'Space Mono', monospace; }
+  .stat-value { font-size: 2rem; font-weight: 800; line-height: 1; }
+  .stat-value.cyan { color: var(--accent); }
+  .stat-value.orange { color: var(--korxona); }
+  .stat-value.purple { color: var(--accent3); }
+  .stat-value.red { color: var(--danger); }
+  .stat-unit { font-size: 0.75rem; color: var(--muted); margin-top: 4px; font-family: 'Space Mono', monospace; }
+
+  /* ── GRID LAYOUT ── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+  .span-2 { grid-column: span 2; }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    animation: fadeUp 0.7s ease both;
+  }
+  .card-header {
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .card-title { font-size: 0.9rem; font-weight: 700; letter-spacing: 0.3px; }
+  .card-badge {
+    font-size: 0.65rem; font-family: 'Space Mono', monospace;
+    background: rgba(0,210,255,0.1); border: 1px solid rgba(0,210,255,0.2);
+    color: var(--accent); padding: 3px 8px; border-radius: 4px;
+  }
+  .card-body { padding: 1.5rem; }
+
+  /* ── CHART ── */
+  .chart-wrap { position: relative; }
+
+  /* ── TOP10 TABLE ── */
+  .rank-list { display: flex; flex-direction: column; gap: 0.5rem; }
+  .rank-item {
+    display: grid; grid-template-columns: 28px 1fr auto auto;
+    align-items: center; gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    background: var(--surface2);
+    border: 1px solid transparent;
+    border-radius: 10px;
+    transition: border-color 0.2s;
+    cursor: default;
+  }
+  .rank-item:hover { border-color: var(--border); }
+  .rank-num {
+    font-size: 0.7rem; font-family: 'Space Mono', monospace;
+    color: var(--muted); font-weight: 700;
+    text-align: center;
+  }
+  .rank-num.top3 { color: var(--accent); }
+  .rank-info { min-width: 0; }
+  .rank-name { font-size: 0.85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rank-addr { font-size: 0.7rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rank-badge {
+    font-size: 0.6rem; padding: 2px 7px; border-radius: 999px; font-weight: 600; white-space: nowrap;
+  }
+  .badge-aholi { background: rgba(0,210,255,0.1); color: var(--aholi); border: 1px solid rgba(0,210,255,0.25); }
+  .badge-korxona { background: rgba(255,107,53,0.1); color: var(--korxona); border: 1px solid rgba(255,107,53,0.25); }
+  .rank-val { font-size: 0.85rem; font-weight: 700; color: var(--accent); font-family: 'Space Mono', monospace; white-space: nowrap; }
+
+  /* ── OSISH FOIZI FILTER ── */
+  .filter-row {
+    display: flex; gap: 0.75rem; margin-bottom: 1.25rem; align-items: center; flex-wrap: wrap;
+  }
+  .filter-label { font-size: 0.75rem; color: var(--muted); font-family: 'Space Mono', monospace; }
+  select, button.filter-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 0.4rem 0.75rem;
+    border-radius: 8px;
+    font-family: 'Syne', sans-serif;
+    font-size: 0.8rem;
+    cursor: pointer;
+    outline: none;
+  }
+  select:focus, button.filter-btn:hover {
+    border-color: var(--accent);
+  }
+  button.filter-btn {
+    background: rgba(0,210,255,0.1);
+    color: var(--accent);
+    border-color: rgba(0,210,255,0.3);
+    font-weight: 600;
+  }
+
+  /* ── OSISH TABLE ── */
+  .osish-table { width: 100%; border-collapse: collapse; }
+  .osish-table th {
+    font-size: 0.65rem; color: var(--muted); font-family: 'Space Mono', monospace;
+    text-transform: uppercase; letter-spacing: 0.5px;
+    padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border);
+    text-align: left; font-weight: 400;
+  }
+  .osish-table td {
+    padding: 0.6rem 0.75rem; font-size: 0.82rem;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+  }
+  .osish-table tr:hover td { background: rgba(255,255,255,0.02); }
+  .foiz-pos { color: var(--danger); font-weight: 700; font-family: 'Space Mono', monospace; }
+  .foiz-neg { color: var(--success); font-weight: 700; font-family: 'Space Mono', monospace; }
+  .foiz-zero { color: var(--muted); font-family: 'Space Mono', monospace; }
+
+  /* ── TEKSHIRUV ── */
+  .alert-list { display: flex; flex-direction: column; gap: 0.5rem; max-height: 340px; overflow-y: auto; }
+  .alert-list::-webkit-scrollbar { width: 4px; }
+  .alert-list::-webkit-scrollbar-track { background: transparent; }
+  .alert-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .alert-item {
+    display: flex; align-items: flex-start; gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    background: rgba(239,68,68,0.06);
+    border: 1px solid rgba(239,68,68,0.2);
+    border-radius: 10px;
+  }
+  .alert-icon { font-size: 1rem; flex-shrink: 0; margin-top: 2px; }
+  .alert-info { flex: 1; min-width: 0; }
+  .alert-name { font-size: 0.82rem; font-weight: 600; }
+  .alert-detail { font-size: 0.7rem; color: var(--muted); margin-top: 2px; font-family: 'Space Mono', monospace; }
+  .alert-foiz { font-size: 0.75rem; color: var(--danger); font-weight: 700; font-family: 'Space Mono', monospace; white-space: nowrap; }
+  .alert-time { font-size: 0.65rem; color: var(--muted); margin-top: 3px; font-family: 'Space Mono', monospace; }
+
+  /* ── TUR ORTACHA ── */
+  .tur-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .tur-card {
+    padding: 1.25rem;
+    border-radius: 12px;
+    border: 1px solid;
+  }
+  .tur-card.aholi { background: rgba(0,210,255,0.05); border-color: rgba(0,210,255,0.2); }
+  .tur-card.korxona { background: rgba(255,107,53,0.05); border-color: rgba(255,107,53,0.2); }
+  .tur-title { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.75rem; font-family: 'Space Mono', monospace; }
+  .tur-val { font-size: 1.8rem; font-weight: 800; }
+  .tur-card.aholi .tur-val { color: var(--aholi); }
+  .tur-card.korxona .tur-val { color: var(--korxona); }
+  .tur-meta { font-size: 0.7rem; color: var(--muted); margin-top: 4px; }
+
+  /* ── EMPTY ── */
+  .empty-state { text-align: center; padding: 2rem; color: var(--muted); font-size: 0.85rem; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .card:nth-child(2) { animation-delay: 0.1s; }
+  .card:nth-child(3) { animation-delay: 0.15s; }
+  .card:nth-child(4) { animation-delay: 0.2s; }
+
+  @media (max-width: 900px) {
+    .stats-row { grid-template-columns: 1fr 1fr; }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .span-2 { grid-column: 1; }
+    .tur-cards { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon"><i class="fa-solid fa-bolt"></i></div>
+    <div>
+      <div class="logo-text"><span>Elektro</span>Stat</div>
+      <div class="header-sub">ENERGIYA TAHLIL TIZIMI </div>
+    </div>
+  </div>
+  <div class="live-badge"><div class="pulse"></div> REAL VAQT</div>
+</header>
+
+<main>
+
+  <!-- STATS ROW -->
+  <div class="stats-row" id="statsRow">
+    <div class="stat-card">
+      <div class="stat-label">Jami Abonentlar</div>
+      <div class="stat-value cyan" id="s-abonent">—</div>
+      <div class="stat-unit">ta ro'yxatda</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">2024 Jami Iste'mol</div>
+      <div class="stat-value orange" id="s-jami">—</div>
+      <div class="stat-unit">kVt·soat</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">O'rtacha Oylik</div>
+      <div class="stat-value purple" id="s-ortacha">—</div>
+      <div class="stat-unit">kVt·soat / abonent</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Tekshiruv Buyruqlari</div>
+      <div class="stat-value red" id="s-tekshiruv">—</div>
+      <div class="stat-unit">ta yuborilgan</div>
+    </div>
+  </div>
+
+  <!-- ROW 1: Trend + Tur Ortacha -->
+  <div class="grid-2" style="margin-bottom:1.5rem">
+
+    <div class="card span-2" style="grid-column:1">
+      <div class="card-header">
+        <span class="card-title">📈 Oylik Iste'mol Trendi</span>
+        <span class="card-badge">2023–2024</span>
+      </div>
+      <div class="card-body">
+        <div class="chart-wrap" style="height:260px">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">🏘 Abonent Turi bo'yicha</span>
+        <span class="card-badge">O'rtacha</span>
+      </div>
+      <div class="card-body">
+        <div class="tur-cards" id="turCards">
+          <div class="empty-state">Yuklanmoqda…</div>
+        </div>
+        <div class="chart-wrap" style="height:160px; margin-top:1.25rem">
+          <canvas id="turChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ROW 2: Top10 + Tekshiruv -->
+  <div class="grid-2" style="margin-bottom:1.5rem">
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">🏆 TOP-10 Iste'molchi</span>
+        <span class="card-badge">2024 yil</span>
+      </div>
+      <div class="card-body">
+        <div class="rank-list" id="top10List">
+          <div class="empty-state">Yuklanmoqda…</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">🚨 Tekshiruv Buyruqlari</span>
+        <span class="card-badge">O'rtachadan 30%+ ortiq</span>
+      </div>
+      <div class="card-body">
+        <div class="alert-list" id="alertList">
+          <div class="empty-state">Yuklanmoqda…</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ROW 3: Osish Foizi -->
+  <div class="card" style="margin-bottom:1.5rem">
+    <div class="card-header">
+      <span class="card-title">📊 O'sish Foizi — Oldingi Yilga Nisbatan</span>
+      <span class="card-badge">SQL Funksiya</span>
+    </div>
+    <div class="card-body">
+      <div class="filter-row">
+        <span class="filter-label">OY:</span>
+        <select id="oySelect">
+          <option value="1">Yanvar</option><option value="2">Fevral</option>
+          <option value="3">Mart</option><option value="4">Aprel</option>
+          <option value="5">May</option><option value="6">Iyun</option>
+          <option value="7">Iyul</option><option value="8">Avgust</option>
+          <option value="9">Sentabr</option><option value="10">Oktabr</option>
+          <option value="11">Noyabr</option><option value="12">Dekabr</option>
+        </select>
+        <span class="filter-label">YIL:</span>
+        <select id="yilSelect">
+          <option value="2024">2024</option>
+        </select>
+        <button class="filter-btn" onclick="loadOsish()">⟳ Hisoblash</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="osish-table">
+          <thead>
+            <tr>
+              <th>#</th><th>Abonent</th><th>Turi</th>
+              <th>Joriy (kVt·soat)</th><th>Oldingi (kVt·soat)</th><th>O'sish %</th>
+            </tr>
+          </thead>
+          <tbody id="osishBody">
+            <tr><td colspan="6" class="empty-state">Tanlang va hisoblang</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+const OY_NOMI = ['','Yan','Fev','Mar','Apr','May','Iyn','Iyl','Avg','Sen','Okt','Noy','Dek'];
+
+async function loadStats() {
+  const r = await fetch('/api/statistika');
+  const d = await r.json();
+  document.getElementById('s-abonent').textContent = d.jami_abonent;
+  document.getElementById('s-jami').textContent = Number(d.jami_istemol_2024).toLocaleString('uz');
+  document.getElementById('s-ortacha').textContent = Number(d.ortacha_istemol).toLocaleString('uz');
+  document.getElementById('s-tekshiruv').textContent = d.tekshiruv_soni;
+}
+
+async function loadTop10() {
+  const r = await fetch('/api/top10');
+  const data = await r.json();
+  const el = document.getElementById('top10List');
+  el.innerHTML = data.map((d, i) => `
+    <div class="rank-item">
+      <div class="rank-num ${i<3?'top3':''}">${i<3?['①','②','③'][i]:`${i+1}`}</div>
+      <div class="rank-info">
+        <div class="rank-name">${d.ism}</div>
+        <div class="rank-addr">${d.manzil}</div>
+      </div>
+      <span class="rank-badge badge-${d.tur}">${d.tur}</span>
+      <div class="rank-val">${Number(d.jami_istemol).toLocaleString()}</div>
+    </div>
+  `).join('');
+}
+
+async function loadTurOrtacha() {
+  const r = await fetch('/api/tur_ortacha');
+  const data = await r.json();
+  const cards = document.getElementById('turCards');
+  cards.innerHTML = data.map(d => `
+    <div class="tur-card ${d.tur}">
+      <div class="tur-title">${d.tur === 'aholi' ? '🏠 Aholi' : '🏭 Korxona'}</div>
+      <div class="tur-val">${Number(d.ortacha_kvt).toLocaleString()}</div>
+      <div class="tur-meta">kVt·soat / oy<br>${d.abonent_soni} ta abonent</div>
+    </div>
+  `).join('');
+
+  // Pie chart
+  const ctx = document.getElementById('turChart').getContext('2d');
+  new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: data.map(d => d.tur === 'aholi' ? 'Aholi' : 'Korxona'),
+      datasets: [{
+        data: data.map(d => d.jami_kvt),
+        backgroundColor: ['rgba(0,210,255,0.7)', 'rgba(255,107,53,0.7)'],
+        borderColor: ['#00d2ff','#ff6b35'],
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      cutout: '70%',
+      plugins: {
+        legend: { labels: { color: '#94a3b8', font: { family: 'Space Mono', size: 11 } } },
+        tooltip: {
+          callbacks: { label: ctx => ` ${Number(ctx.parsed).toLocaleString()} kVt·soat` }
+        }
+      }
+    }
+  });
+}
+
+async function loadTrend() {
+  const r = await fetch('/api/oylik_trend');
+  const data = await r.json();
+
+  const oylar = [...new Set(data.map(d => d.oy))].sort((a,b)=>a-b);
+  const aholi23  = oylar.map(o => { const f = data.find(d=>d.oy===o&&d.yil===2023&&d.tur==='aholi'); return f?f.ortacha_kvt:null; });
+  const aholi24  = oylar.map(o => { const f = data.find(d=>d.oy===o&&d.yil===2024&&d.tur==='aholi'); return f?f.ortacha_kvt:null; });
+  const kor23    = oylar.map(o => { const f = data.find(d=>d.oy===o&&d.yil===2023&&d.tur==='korxona'); return f?f.ortacha_kvt:null; });
+  const kor24    = oylar.map(o => { const f = data.find(d=>d.oy===o&&d.yil===2024&&d.tur==='korxona'); return f?f.ortacha_kvt:null; });
+
+  const ctx = document.getElementById('trendChart').getContext('2d');
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: oylar.map(o => OY_NOMI[o]),
+      datasets: [
+        { label: 'Aholi 2024', data: aholi24, borderColor:'#00d2ff', backgroundColor:'rgba(0,210,255,0.08)', tension:0.4, pointRadius:3, borderWidth:2 },
+        { label: 'Aholi 2023', data: aholi23, borderColor:'rgba(0,210,255,0.35)', backgroundColor:'transparent', tension:0.4, pointRadius:2, borderDash:[4,4], borderWidth:1.5 },
+        { label: 'Korxona 2024', data: kor24, borderColor:'#ff6b35', backgroundColor:'rgba(255,107,53,0.08)', tension:0.4, pointRadius:3, borderWidth:2 },
+        { label: 'Korxona 2023', data: kor23, borderColor:'rgba(255,107,53,0.35)', backgroundColor:'transparent', tension:0.4, pointRadius:2, borderDash:[4,4], borderWidth:1.5 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      scales: {
+        x: { grid: { color:'rgba(255,255,255,0.04)' }, ticks: { color:'#64748b', font:{family:'Space Mono',size:10} } },
+        y: { grid: { color:'rgba(255,255,255,0.04)' }, ticks: { color:'#64748b', font:{family:'Space Mono',size:10}, callback: v => v.toLocaleString() } }
+      },
+      plugins: {
+        legend: { labels: { color:'#94a3b8', font:{family:'Space Mono', size:10}, boxWidth:12, padding:12 } },
+        tooltip: {
+          backgroundColor:'rgba(13,20,32,0.95)',
+          borderColor:'rgba(0,210,255,0.2)', borderWidth:1,
+          titleColor:'#e2e8f0', bodyColor:'#94a3b8',
+          callbacks: { label: ctx => ` ${ctx.dataset.label}: ${Number(ctx.parsed.y).toLocaleString()} kVt·soat` }
+        }
+      }
+    }
+  });
+}
+
+async function loadAlerts() {
+  const r = await fetch('/api/tekshiruvlar');
+  const data = await r.json();
+  const el = document.getElementById('alertList');
+  if (!data.length) { el.innerHTML = '<div class="empty-state">Tekshiruv buyruqlari yo\'q</div>'; return; }
+  el.innerHTML = data.map(d => `
+    <div class="alert-item">
+      <div class="alert-icon">⚠️</div>
+      <div class="alert-info">
+        <div class="alert-name">${d.ism}</div>
+        <div class="alert-detail">${d.manzil} · ${OY_NOMI[d.oy]} ${d.yil}</div>
+        <div class="alert-time">${d.yaratilgan_vaqt ? d.yaratilgan_vaqt.slice(0,16) : ''}</div>
+      </div>
+      <div>
+        <div class="alert-foiz">+${Number(d.ortiq_foiz).toFixed(1)}%</div>
+        <div style="font-size:0.65rem;color:var(--muted);font-family:'Space Mono',monospace;text-align:right">${Number(d.kvt_soat).toLocaleString()} kVt</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function loadOsish() {
+  const oy = document.getElementById('oySelect').value;
+  const yil = document.getElementById('yilSelect').value;
+  const r = await fetch(`/api/osish_foizi/${oy}/${yil}`);
+  const data = await r.json();
+  const tbody = document.getElementById('osishBody');
+  if (!data.length) { tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Ma\'lumot topilmadi</td></tr>'; return; }
+  tbody.innerHTML = data.map((d,i) => {
+    const f = d.osish_foizi;
+    let cls = 'foiz-zero', sign = '';
+    if (f !== null && f > 0) { cls = 'foiz-pos'; sign = '+'; }
+    else if (f !== null && f < 0) { cls = 'foiz-neg'; }
+    return `<tr>
+      <td style="color:var(--muted);font-family:'Space Mono',monospace;font-size:0.75rem">${i+1}</td>
+      <td>${d.ism}</td>
+      <td><span class="rank-badge badge-${d.tur}">${d.tur}</span></td>
+      <td style="font-family:'Space Mono',monospace">${Number(d.joriy).toLocaleString()}</td>
+      <td style="font-family:'Space Mono',monospace;color:var(--muted)">${d.oldingi ? Number(d.oldingi).toLocaleString() : '—'}</td>
+      <td class="${cls}">${f !== null ? sign+f+'%' : '—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+// Set current month
+document.getElementById('oySelect').value = new Date().getMonth() + 1 || 12;
+
+// Init
+Promise.all([loadStats(), loadTop10(), loadTurOrtacha(), loadTrend(), loadAlerts(), loadOsish()]);
+</script>
+</body>
+</html>
